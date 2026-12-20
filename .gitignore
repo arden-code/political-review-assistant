@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+build/
+dist/
+*.spec
+*.db
+*.db-*
+*.sqlite*
+*_备份_*/
+*备份_*/
+自动备份/
+*.rollback
+*.log
