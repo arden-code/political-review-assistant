@@ -46,7 +46,7 @@ class App:
     def __init__(self, root, path):
         self.root = root; self.path = path; self.db = connect(path); self.q = None; self.rid = None; self.recent = []
         self.load_coverage()
-        root.title('思政刷题助手'); center(root,940,580)
+        root.title('自制汕头大学脑力奥运升级版'); center(root,940,580)
         self.summary = tk.StringVar(); ttk.Label(root,textvariable=self.summary,wraplength=900).pack(fill='x',padx=10,pady=5)
         bar = ttk.Frame(root); bar.pack(fill='x',padx=10)
         self.mode = tk.StringVar(value='智能复习'); self.chapter = tk.StringVar(value='全部章节'); self.kind = tk.StringVar(value='全部题型'); self.search = tk.StringVar()
