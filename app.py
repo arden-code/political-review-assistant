@@ -2,19 +2,27 @@ import json, sqlite3, datetime, random, os, sys, shutil, csv, tempfile
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
+from tkinter import font as tkfont
 BASE = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
 QUESTIONS = json.loads((BASE / 'questions.json').read_text(encoding='utf8'))
 BYID = {q['id']: q for q in QUESTIONS}
 WRONG_LIMITS = {'累计错 ≥1 次': 1, '累计错 ≥3 次': 3, '累计错 ≥5 次': 5}
 def explanation_for(q):
     """Returns the knowledge-point explanation stored with a question."""
-    text = q.get('explanation', '').strip()
-    if text: return text
-    if q['kind'] == '判断题' and all(q['options'][key] == '对' for key in q['answer']): return ''
-    answers = '、'.join(q['options'][key] for key in q['answer'])
-    if q['kind'] == '判断题': return f'正确答案为“{answers}”：题干表述与教材结论相符。'
-    if q['kind'] == '多选题': return f'正确答案包括“{answers}”，这些选项共同符合题干限定。'
-    return f'正确答案是“{answers}”，该选项符合题干考查的核心结论。'
+    return q.get('explanation', '').strip()
+
+def wrap_option(text, letter, width, measure):
+    prefix = f'{letter}. '
+    text = ' '.join(text.split())
+    line = prefix
+    lines = []
+    for char in text:
+        if line != prefix and measure(line + char) > width:
+            lines.append(line.rstrip())
+            line = '    '
+        line += char
+    lines.append(line.rstrip())
+    return '\n'.join(lines)
 def connect(path):
     db = sqlite3.connect(path)
     db.executescript('CREATE TABLE IF NOT EXISTS history (id INTEGER PRIMARY KEY, qid INTEGER, time TEXT, selected TEXT, display_order TEXT, correct INTEGER, unsure INTEGER); CREATE TABLE IF NOT EXISTS notes (qid INTEGER PRIMARY KEY, note TEXT);')
@@ -81,6 +89,8 @@ class App:
         self.id_label = tk.Label(meta,font=('Microsoft YaHei',13)); self.id_label.pack(side='left')
         self.head = tk.Label(self.body,text='',font=('Microsoft YaHei',13),wraplength=820,justify='left',anchor='w'); self.head.pack(fill='x',pady=10)
         self.opts = tk.Frame(self.body); self.opts.pack(fill='x',padx=10)
+        self.option_font = tkfont.Font(root=root, family='Microsoft YaHei', size=11)
+        self.opts.bind('<Configure>', self.resize_options)
         controls = tk.Frame(self.body); controls.pack(fill='x',padx=10,pady=(10,4))
         tk.Button(controls,text='提交答案',command=self.submit,font=('Microsoft YaHei',13,'bold'),bg='#1d4ed8',fg='white',activebackground='#1e40af',activeforeground='white',relief='flat',padx=28,pady=10,cursor='hand2').pack(side='left',padx=(0,12))
         tk.Button(controls,text='下一题 / 跳过',command=self.next,font=('Microsoft YaHei',13,'bold'),bg='#dbeafe',fg='#173569',relief='flat',padx=24,pady=10,cursor='hand2').pack(side='left')
@@ -176,10 +186,24 @@ class App:
         if self.shuffle.get() and q['kind'] != '判断题' and len(set(q['options'].values())) == len(q['options']): random.shuffle(self.order)
         self.values = {}; self.single = tk.StringVar(value=''); self.tiles = {}
         for i, key in enumerate(self.order):
-            label = f"{chr(65+i)}. {q['options'][key]}"
+            label = wrap_option(q['options'][key], chr(65+i), 800, self.option_font.measure)
             if q['kind'] == '多选题': self.values[key] = tk.BooleanVar(value=False)
-            tile = tk.Button(self.opts,text=label,command=lambda k=key:self.pick_tile(k),anchor='w',justify='left',wraplength=800,font=('Microsoft YaHei',11),padx=16,pady=10,relief='flat',bg='#f1f5f9',fg='#172b45',activebackground='#bfdbfe',cursor='hand2')
+            tile = tk.Button(self.opts,text=label,command=lambda k=key:self.pick_tile(k),anchor='w',justify='left',wraplength=0,font=self.option_font,padx=16,pady=10,relief='flat',bg='#f1f5f9',fg='#172b45',activebackground='#bfdbfe',cursor='hand2')
             tile.pack(fill='x',pady=4); self.tiles[key] = tile
+        self.resize_options()
+
+    def resize_options(self, event=None):
+        if not self.q or not hasattr(self, 'tiles'):
+            return
+        width = self.opts.winfo_width() - 48
+        if width < 100:
+            return
+        for i, key in enumerate(self.order):
+            tile = self.tiles.get(key)
+            if tile and tile.winfo_exists():
+                text = wrap_option(self.q['options'][key], chr(65+i), width, self.option_font.measure)
+                if tile.cget('text') != text:
+                    tile.config(text=text)
 
     def pick_tile(self, key):
         if self.q['kind'] == '多选题': self.values[key].set(not self.values[key].get())

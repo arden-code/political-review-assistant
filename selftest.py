@@ -4,6 +4,14 @@ assert len(Q)==1403 and len({q['id'] for q in Q})==1403
 assert all('explanation' in q for q in Q)
 assert all(q['explanation']=='' for q in Q if q['kind']=='判断题' and q['options'][q['answer'][0]]=='对')
 assert all(q['explanation'] for q in Q if q['kind']=='判断题' and q['options'][q['answer'][0]]=='错')
+assert all(q['explanation'] for q in Q if q['kind']!='判断题')
+assert '法治意识' in app.explanation_for(app.BYID[2196]) and '看齐意识' in app.explanation_for(app.BYID[2196])
+assert '直接动力' in app.explanation_for(app.BYID[1911])
+assert '农民' in app.explanation_for(app.BYID[1548])
+assert '该选项概括了题干' not in '\n'.join(q['explanation'] for q in Q)
+wrapped = app.wrap_option('两制并存，在祖国统一的前提下，国家的主体部分实行社会主义制度', 'C', 12, len)
+assert wrapped.startswith('C. 两制并存') and '\n' in wrapped
+assert all(len(line) <= 12 for line in wrapped.splitlines())
 assert '邓小平理论' in app.explanation_for(next(q for q in Q if q['id']==1408))
 assert '“小康”应为“全面”' in app.explanation_for(next(q for q in Q if q['id']==2415))
 assert app.explanation_for(next(q for q in Q if q['id']==1410)) == ''
